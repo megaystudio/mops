@@ -52,10 +52,61 @@ Alur status: `DRAFT → SUBMITTED → REVIEWED → APPROVED → CLOSED`.
 |---|---|
 | Warehouse Receiving | Isi Gross dan Tare; Net dan Accepted otomatis. Tombol **Stok** menampilkan stok per gudang dan material |
 | Warehouse Movement | RECEIPT, ISSUE, TRANSFER, ADJUSTMENT. Transfer memindahkan stok antar gudang |
-| Production | Satu header per tanggal, shift, dan line (tanggal = hari **mulai** shift). Output dicatat di PROD OUTPUT per kategori GOOD/SIDE_PRODUCT/REJECT; satu kg tidak boleh masuk dua kategori |
+| Production | Dicatat dengan **Header** plus tabel detail. Penjelasan lengkap ada di bagian *Modul Production secara detail* di bawah |
 | Energy | Listrik WBP dan LWBP terpisah; air dengan DataBasis (MEASURED/ALLOCATED/ESTIMATED); BBM = stok awal + terima − stok akhir. Kosongkan tarif agar terisi otomatis dari MASTER TARIFF |
 | Maintenance | Jenis PREVENTIVE/CORRECTIVE/BREAKDOWN; durasi dihitung dari jam, termasuk lewat tengah malam |
 | Daily Activity | Pilih DepartmentID Anda; ProgressStatus terpisah dari status approval |
+### Modul Production secara detail
+**Apa itu Header?** PROD HEADER adalah catatan induk satu kali produksi: satu baris untuk satu kombinasi **tanggal + shift + line**. Header menjawab "kapan, di line mana, produk apa, berapa target dan bahan baku masuk, berapa menit direncanakan". Hasil produksinya sendiri tidak ditulis di header, melainkan di tabel detail yang menempel ke header lewat **ProductionID**.
+| Tabel | Fungsi | Jumlah baris per header |
+|---|---|---|
+| PROD HEADER | Induk: jadwal, target, bahan baku masuk, waktu | Tepat 1 |
+| PROD OUTPUT | Hasil: Good, Side Product, Reject, dalam kg | 1 atau lebih |
+| PROD DOWNTIME | Rincian berhenti mesin: equipment, jam, alasan | 0 atau lebih |
+| PROD MANPOWER | Tenaga kerja: peran, jumlah orang, jam kerja | 0 atau lebih |
+#### Isian PROD HEADER
+| Kolom | Cara mengisi |
+|---|---|
+| ProductionID | Otomatis (contoh `PRH-20261125-0001`). Angka tanggalnya adalah tanggal **saat data dibuat**, bukan tanggal produksi |
+| ProductionDate * | Tanggal **mulai** shift. Shift malam yang lewat tengah malam tetap memakai tanggal saat shift dimulai |
+| ShiftID * | Pilih dari master shift |
+| ProductionLine * | Nama line, misal `EXT-01`. Satu line dan satu shift hanya boleh punya satu header per tanggal |
+| ProductID * | Produk yang dihasilkan, misal `FFS` |
+| PlannedOutputKg | Target hasil baik dalam kg. Dasar KPI Production Achievement |
+| RawMaterialInputKg | Total bahan baku yang masuk proses, dalam kg. **Dasar hampir semua KPI persentase** (Yield, Reject Rate, Side Product Ratio, Mass Balance) |
+| StartTime, EndTime | Jam mulai dan selesai produksi (format jam:menit) |
+| PlannedMinutes | Menit produksi yang direncanakan, misal shift 8 jam = `480` |
+| DowntimeMinutes | **Total** menit berhenti. Diisi manual dengan menjumlahkan durasi di PROD DOWNTIME, tidak dijumlah otomatis |
+| RunningMinutes | Otomatis: PlannedMinutes dikurangi DowntimeMinutes |
+| ManpowerCount, PIC | Jumlah orang dan penanggung jawab. Hanya informasi; KPI produktivitas memakai PROD MANPOWER |
+Tanda * wajib diisi.
+#### Urutan kerja yang disarankan
+1. Buat **header** (PROD HEADER → **+ Baru**) → **Simpan Draft**. Catat **ProductionID** di kolom pertama daftar.
+2. Buka **PROD OUTPUT** → **+ Baru**, isi ProductionID tadi (ketik atau tempel persis), pilih OutputCategory (GOOD/SIDE_PRODUCT/REJECT), isi QuantityKg. Buat satu baris per kategori.
+3. Jika ada mesin berhenti, isi **PROD DOWNTIME**: ProductionID, equipment, jam mulai, jam selesai (durasi otomatis), alasan. Jumlahkan durasinya, lalu isi DowntimeMinutes di header.
+4. Isi **PROD MANPOWER** (peran, jumlah orang, jam kerja per orang) bila KPI produktivitas tenaga kerja ingin muncul.
+5. Periksa semua. Setelah output lengkap, **SUBMITTED** headernya, lalu SUBMITTED baris detail. Alur selanjutnya sama seperti modul lain (REVIEWED, APPROVED, CLOSED).
+#### Contoh hitungan
+Header: target 1.000 kg, bahan baku masuk 1.000 kg, direncanakan 480 menit, berhenti 60 menit, tenaga kerja 5 orang selama 8 jam. Output: GOOD 900 kg, SIDE_PRODUCT 60 kg, REJECT 30 kg.
+| KPI | Perhitungan | Hasil |
+|---|---|---|
+| Running Minutes | 480 − 60 | 420 menit |
+| Production Achievement | 900 / 1.000 | 90% |
+| Production Yield | 900 / 1.000 | 90% |
+| Reject Rate | 30 / 1.000 | 3% |
+| Mass Balance | (900 + 60 + 30) / 1.000 | 99% (selisih 1% = susut) |
+| Production Rate | 900 / (420 / 60) | ±128,6 kg/jam |
+| Downtime Ratio | 60 / 480 | 12,5% |
+| Labor Productivity | 900 / (5 × 8) | 22,5 kg per jam-orang |
+#### Aturan dan hal yang sering terlewat
+- **Hanya header berstatus SUBMITTED ke atas yang dihitung KPI.** Selama header masih DRAFT, outputnya belum muncul di dashboard.
+- **Header tanpa output menghasilkan Yield 0%.** Submit header hanya setelah output dicatat.
+- **ProductionID di tabel detail diketik manual dan tidak diperiksa keberadaannya.** Salah ketik membuat baris detail tidak terhubung dan tidak dihitung, tanpa pesan error. Pastikan cocok dengan ID di daftar header.
+- Baris detail yang terhubung ke header SUBMITTED tetap dihitung walaupun statusnya masih DRAFT; sebaiknya tetap disubmit agar terkunci.
+- Dua header dengan tanggal, shift, dan line yang sama akan ditolak sebagai duplikat. Untuk dua line di shift yang sama, buat dua header dengan ProductionLine berbeda.
+- Header yang sudah SUBMITTED tidak bisa diedit. Minta Super Admin melakukan **Koreksi** (kembali ke DRAFT dengan alasan), perbaiki, lalu submit lagi.
+- Satu kg output hanya boleh masuk satu kategori. Hasil yang diolah ulang jangan dihitung dua kali.
+- Mass Balance jauh dari 100% (misal di bawah 95% atau di atas 100%) menandakan input atau output salah catat; periksa timbangan dan satuannya.
 ### Dashboard & Laporan
 - Dashboard: pilih rentang tanggal → **Terapkan**. Kartu KPI berwarna hijau (sesuai target), kuning (batas peringatan), merah (di luar target), abu-abu (target belum diatur atau data kurang). Ada empat grafik: output dan yield, komposisi output, biaya energi dan listrik, breakdown.
 - Hanya data **non-DRAFT** yang dihitung. **n/a berarti data belum cukup, bukan nol.**
