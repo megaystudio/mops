@@ -76,14 +76,14 @@ Alur status: `DRAFT → SUBMITTED → REVIEWED → APPROVED → CLOSED`.
 | RawMaterialInputKg | Total bahan baku yang masuk proses, dalam kg. **Dasar hampir semua KPI persentase** (Yield, Reject Rate, Side Product Ratio, Mass Balance) |
 | StartTime, EndTime | Jam mulai dan selesai produksi (format jam:menit) |
 | PlannedMinutes | Menit produksi yang direncanakan, misal shift 8 jam = `480` |
-| DowntimeMinutes | **Total** menit berhenti. Diisi manual dengan menjumlahkan durasi di PROD DOWNTIME, tidak dijumlah otomatis |
+| DowntimeMinutes | Total menit berhenti. **Otomatis** = jumlah durasi semua baris PROD DOWNTIME header ini. Jika belum ada baris downtime, boleh diisi manual; begitu ada baris downtime, nilainya diganti jumlah otomatis |
 | RunningMinutes | Otomatis: PlannedMinutes dikurangi DowntimeMinutes |
 | ManpowerCount, PIC | Jumlah orang dan penanggung jawab. Hanya informasi; KPI produktivitas memakai PROD MANPOWER |
 Tanda * wajib diisi.
 #### Urutan kerja yang disarankan
 1. Buat **header** (PROD HEADER → **+ Baru**) → **Simpan Draft**. Catat **ProductionID** di kolom pertama daftar.
 2. Buka **PROD OUTPUT** → **+ Baru**, isi ProductionID tadi (ketik atau tempel persis), pilih OutputCategory (GOOD/SIDE_PRODUCT/REJECT), isi QuantityKg. Buat satu baris per kategori.
-3. Jika ada mesin berhenti, isi **PROD DOWNTIME**: ProductionID, equipment, jam mulai, jam selesai (durasi otomatis), alasan. Jumlahkan durasinya, lalu isi DowntimeMinutes di header.
+3. Jika ada mesin berhenti, isi **PROD DOWNTIME**: ProductionID, equipment, jam mulai, jam selesai (durasi otomatis), alasan. Durasi dihitung otomatis dan DowntimeMinutes serta RunningMinutes di header ikut diperbarui. Total downtime tidak boleh melebihi PlannedMinutes.
 4. Isi **PROD MANPOWER** (peran, jumlah orang, jam kerja per orang) bila KPI produktivitas tenaga kerja ingin muncul.
 5. Periksa semua. Setelah output lengkap, **SUBMITTED** headernya, lalu SUBMITTED baris detail. Alur selanjutnya sama seperti modul lain (REVIEWED, APPROVED, CLOSED).
 #### Contoh hitungan
@@ -101,8 +101,10 @@ Header: target 1.000 kg, bahan baku masuk 1.000 kg, direncanakan 480 menit, berh
 #### Aturan dan hal yang sering terlewat
 - **Hanya header berstatus SUBMITTED ke atas yang dihitung KPI.** Selama header masih DRAFT, outputnya belum muncul di dashboard.
 - **Header tanpa output menghasilkan Yield 0%.** Submit header hanya setelah output dicatat.
-- **ProductionID di tabel detail diketik manual dan tidak diperiksa keberadaannya.** Salah ketik membuat baris detail tidak terhubung dan tidak dihitung, tanpa pesan error. Pastikan cocok dengan ID di daftar header.
-- Baris detail yang terhubung ke header SUBMITTED tetap dihitung walaupun statusnya masih DRAFT; sebaiknya tetap disubmit agar terkunci.
+- **ProductionID di tabel detail divalidasi.** Pilih dari daftar header; ID yang tidak ada ditolak dengan pesan jelas. ProductionID pada baris detail tidak bisa diubah (hapus lalu buat baru).
+- **Detail hanya bisa ditambah, diubah, atau dihapus selama header masih DRAFT.** Setelah header SUBMITTED, detailnya terkunci agar angka yang sudah diajukan tidak berubah. Perubahan setelah itu lewat **Koreksi** header oleh Super Admin.
+- Header yang masih punya baris detail tidak bisa dihapus; hapus detailnya dulu.
+- Karena detail terkunci mengikuti header, isi semua detail sebelum header di-SUBMITTED. Baris detail tetap perlu di-SUBMITTED sendiri; ini tidak mengubah angka KPI.
 - Dua header dengan tanggal, shift, dan line yang sama akan ditolak sebagai duplikat. Untuk dua line di shift yang sama, buat dua header dengan ProductionLine berbeda.
 - Header yang sudah SUBMITTED tidak bisa diedit. Minta Super Admin melakukan **Koreksi** (kembali ke DRAFT dengan alasan), perbaiki, lalu submit lagi.
 - Satu kg output hanya boleh masuk satu kategori. Hasil yang diolah ulang jangan dihitung dua kali.
